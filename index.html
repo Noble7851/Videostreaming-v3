@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CinePlay — Video Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0c0c0e;
+    --bg2: #141418;
+    --bg3: #1c1c23;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.14);
+    --amber: #e8a020;
+    --amber-glow: rgba(232,160,32,0.08);
+    --text: #f0ede6;
+    --muted: #7a7870;
+    --muted2: #4a4844;
+    --green: #4caf7a;
+    --blue: #5b9cf6;
+    --radius: 10px;
+    --radius-lg: 16px;
+    --shadow: 0 24px 80px rgba(0,0,0,0.7);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem 4rem;
+  }
+
+  /* Header */
+  .header { width:100%;max-width:900px;display:flex;align-items:center;justify-content:space-between;margin-bottom:2.5rem;padding:0 .5rem; }
+  .logo { display:flex;align-items:center;gap:10px; }
+  .logo-icon { width:36px;height:36px;background:var(--amber);border-radius:8px;display:flex;align-items:center;justify-content:center; }
+  .logo-icon svg { fill:#0c0c0e; }
+  .logo-name { font-family:'Playfair Display',serif;font-size:1.45rem;font-weight:600; }
+  .logo-name span { color:var(--amber); }
+  .badge-hq { font-size:.68rem;font-weight:500;letter-spacing:.1em;color:var(--muted);border:1px solid var(--border2);border-radius:99px;padding:3px 10px; }
+
+  /* URL bar */
+  .url-bar { width:100%;max-width:900px;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:.85rem 1rem;display:flex;align-items:center;gap:.75rem;margin-bottom:1.5rem;transition:border-color .2s,box-shadow .2s; }
+  .url-bar:focus-within { border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-glow),0 0 0 1px var(--amber); }
+  .url-icon { color:var(--muted);flex-shrink:0; }
+  .url-input { flex:1;background:none;border:none;outline:none;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.95rem;font-weight:300; }
+  .url-input::placeholder { color:var(--muted); }
+  .play-btn { background:var(--amber);color:#0c0c0e;border:none;border-radius:8px;padding:.5rem 1.25rem;font-family:'DM Sans',sans-serif;font-size:.875rem;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px;transition:opacity .15s,transform .1s;flex-shrink:0; }
+  .play-btn:hover { opacity:.9; }
+  .play-btn:active { transform:scale(.97); }
+
+  /* Chips */
+  .platforms { width:100%;max-width:900px;display:flex;gap:8px;margin-bottom:2rem;flex-wrap:wrap;padding:0 .25rem; }
+  .chip { font-size:.72rem;font-weight:500;letter-spacing:.06em;padding:4px 12px;border-radius:99px;border:1px solid var(--border);color:var(--muted);text-transform:uppercase; }
+  .chip.yt         { border-color:rgba(255,80,80,.3);  color:#e05070; background:rgba(255,80,80,.05); }
+  .chip.vimeo      { border-color:rgba(26,183,234,.3); color:#1ab7ea; background:rgba(26,183,234,.05); }
+  .chip.direct     { border-color:rgba(76,175,122,.3); color:var(--green); background:rgba(76,175,122,.05); }
+  .chip.dailymotion{ border-color:rgba(91,156,246,.3); color:var(--blue); background:rgba(91,156,246,.05); }
+  .chip.terabox    { border-color:rgba(32,180,232,.3); color:#20b4e8; background:rgba(32,180,232,.05); }
+
+  /* Player card */
+  .player-wrap { width:100%;max-width:900px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow); }
+
+  /* Empty */
+  .empty-state { aspect-ratio:16/9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;background:linear-gradient(160deg,var(--bg2) 0%,var(--bg3) 100%);position:relative;overflow:hidden; }
+  .empty-state::before { content:'';position:absolute;inset:0;background:radial-gradient(ellipse 60% 50% at 50% 50%,var(--amber-glow),transparent); }
+  .empty-icon { width:72px;height:72px;background:var(--bg3);border:1px solid var(--border2);border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative; }
+  .empty-icon svg { fill:var(--amber); }
+  .empty-title { font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:400;position:relative; }
+  .empty-sub { font-size:.85rem;color:var(--muted);position:relative;text-align:center;max-width:340px;line-height:1.6; }
+
+  /* Player */
+  #player-container { position:relative;width:100%;aspect-ratio:16/9;background:#000;display:none; }
+  #player-container iframe,
+  #player-container video { position:absolute;inset:0;width:100%;height:100%;border:none; }
+  #player-container video { background:#000; }
+
+  /* Spinner */
+  #loading { display:none;position:absolute;inset:0;background:rgba(12,12,14,.8);align-items:center;justify-content:center;z-index:10; }
+  #loading.show { display:flex; }
+  .spinner { width:40px;height:40px;border:2px solid var(--border2);border-top-color:var(--amber);border-radius:50%;animation:spin .7s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+
+  /* Meta bar */
+  .player-meta { display:none;padding:.85rem 1.25rem;border-top:1px solid var(--border);align-items:center;gap:1rem;background:var(--bg2); }
+  .player-meta.visible { display:flex; }
+  .platform-badge { font-size:.7rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:99px;flex-shrink:0; }
+  .platform-badge.yt          { background:rgba(255,80,80,.12); color:#e05070; border:1px solid rgba(255,80,80,.25); }
+  .platform-badge.vimeo       { background:rgba(26,183,234,.1); color:#1ab7ea; border:1px solid rgba(26,183,234,.2); }
+  .platform-badge.direct      { background:rgba(76,175,122,.1); color:var(--green); border:1px solid rgba(76,175,122,.2); }
+  .platform-badge.dailymotion { background:rgba(91,156,246,.1); color:var(--blue); border:1px solid rgba(91,156,246,.2); }
+  .platform-badge.terabox     { background:rgba(32,180,232,.1); color:#20b4e8; border:1px solid rgba(32,180,232,.25); }
+  .current-url { flex:1;font-size:.82rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+  .quality-dot { width:8px;height:8px;background:var(--green);border-radius:50%;flex-shrink:0;animation:pulse 2s infinite; }
+
+  /* Action bar */
+  .action-bar { display:none;padding:.8rem 1.25rem;border-top:1px solid var(--border);align-items:center;gap:.65rem;background:var(--bg3);flex-wrap:wrap; }
+  .action-bar.visible { display:flex; }
+  .action-btn { display:flex;align-items:center;gap:7px;padding:.42rem 1rem;border-radius:8px;border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-family:'DM Sans',sans-serif;font-size:.82rem;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s,opacity .15s;white-space:nowrap; }
+  .action-btn:hover:not(:disabled) { background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.2); }
+  .action-btn:disabled { opacity:.3;cursor:not-allowed; }
+  .action-btn.dl  { border-color:rgba(76,175,122,.35);color:var(--green); }
+  .action-btn.dl:hover:not(:disabled)  { background:rgba(76,175,122,.08); }
+  .action-btn.aud { border-color:rgba(232,160,32,.35);color:var(--amber); }
+  .action-btn.aud:hover:not(:disabled) { background:rgba(232,160,32,.08); }
+  .action-btn.song { border-color:rgba(160,100,255,.4);color:#b57fff; }
+  .action-btn.song:hover:not(:disabled) { background:rgba(160,100,255,.09); }
+  .action-note { flex:1;font-size:.74rem;color:var(--muted2);text-align:right; }
+
+  /* Song download result panel */
+  .song-result { display:none;padding:.85rem 1.25rem;border-top:1px solid var(--border);background:linear-gradient(90deg,rgba(160,100,255,.06),transparent);align-items:center;gap:.85rem;flex-wrap:wrap; }
+  .song-result.visible { display:flex; }
+  .song-result-icon { width:36px;height:36px;background:rgba(160,100,255,.12);border:1px solid rgba(160,100,255,.25);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0; }
+  .song-result-icon svg { fill:#b57fff; }
+  .song-result-info { flex:1;min-width:0; }
+  .song-result-label { font-size:.72rem;color:#b57fff;font-weight:500;letter-spacing:.07em;text-transform:uppercase;margin-bottom:2px; }
+  .song-result-name { font-size:.84rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+  .song-dl-btn { display:flex;align-items:center;gap:7px;padding:.45rem 1.1rem;border-radius:8px;border:1px solid rgba(160,100,255,.4);background:rgba(160,100,255,.1);color:#b57fff;font-family:'DM Sans',sans-serif;font-size:.82rem;font-weight:500;cursor:pointer;text-decoration:none;transition:background .15s,border-color .15s;white-space:nowrap;flex-shrink:0; }
+  .song-dl-btn:hover { background:rgba(160,100,255,.18);border-color:rgba(160,100,255,.6); }
+
+  /* Progress bar */
+  .progress-wrap { display:none;padding:0 1.25rem .9rem;background:var(--bg3);flex-direction:column;gap:7px; }
+  .progress-wrap.visible { display:flex; }
+  .progress-label { font-size:.76rem;color:var(--muted);display:flex;justify-content:space-between; }
+  .prog-track { height:3px;background:var(--border2);border-radius:99px;overflow:hidden; }
+  .prog-fill  { height:100%;background:var(--amber);border-radius:99px;transition:width .3s;width:0%; }
+
+  /* Toast */
+  .toast { position:fixed;bottom:2rem;left:50%;transform:translateX(-50%) translateY(16px);background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:.65rem 1.25rem;font-size:.84rem;color:var(--text);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:999;white-space:nowrap; }
+  .toast.show { opacity:1;transform:translateX(-50%) translateY(0); }
+  .toast.ok  { border-color:rgba(76,175,122,.45); }
+  .toast.err { border-color:rgba(224,80,80,.4);color:#f07070; }
+
+  /* Error banner */
+  .error-banner { display:none;background:rgba(224,80,80,.1);border:1px solid rgba(224,80,80,.25);color:#f07070;padding:.75rem 1.25rem;font-size:.85rem;border-radius:var(--radius);margin-top:1rem;max-width:900px;width:100%;align-items:center;gap:8px; }
+  .error-banner.show { display:flex; }
+
+  /* Recent */
+  .section-label { width:100%;max-width:900px;font-size:.72rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:2rem 0 .75rem;padding:0 .25rem; }
+  .recent-list { width:100%;max-width:900px;display:flex;flex-direction:column;gap:6px; }
+  .recent-item { background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:.7rem 1rem;display:flex;align-items:center;gap:.75rem;cursor:pointer;transition:background .15s,border-color .15s; }
+  .recent-item:hover { background:var(--bg3);border-color:var(--border2); }
+  .recent-dot { width:6px;height:6px;border-radius:50%;flex-shrink:0; }
+  .recent-url { flex:1;font-size:.82rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+  .recent-platform { font-size:.68rem;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--muted2); }
+  .recent-play { opacity:0;color:var(--amber);font-size:.78rem;font-weight:500;transition:opacity .15s; }
+  .recent-item:hover .recent-play { opacity:1; }
+
+  /* Shortcuts */
+  .shortcuts { width:100%;max-width:900px;margin-top:2rem;border-top:1px solid var(--border);padding-top:1.5rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.5rem; }
+  .shortcut { display:flex;align-items:center;gap:8px;padding:.4rem 0; }
+  .key { background:var(--bg3);border:1px solid var(--border2);border-radius:5px;padding:2px 7px;font-size:.72rem;font-weight:500;color:var(--muted);font-family:monospace;flex-shrink:0; }
+  .shortcut-desc { font-size:.78rem;color:var(--muted); }
+
+  /* Terabox */
+  .terabox-panel { aspect-ratio:16/9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.25rem;background:linear-gradient(160deg,#0a1520 0%,#0d1e2e 100%);position:relative;overflow:hidden;padding:2rem; }
+  .terabox-panel::before { content:'';position:absolute;inset:0;background:radial-gradient(ellipse 55% 45% at 50% 50%,rgba(32,180,232,.07),transparent); }
+  .tb-icon { width:68px;height:68px;background:rgba(32,180,232,.12);border:1px solid rgba(32,180,232,.25);border-radius:16px;display:flex;align-items:center;justify-content:center;position:relative; }
+  .tb-icon svg { fill:#20b4e8; }
+  .tb-title { font-family:'Playfair Display',serif;font-size:1.25rem;font-weight:400;position:relative; }
+  .tb-sub { font-size:.82rem;color:var(--muted);text-align:center;max-width:380px;line-height:1.65;position:relative; }
+  .tb-url { background:rgba(255,255,255,.04);border:1px solid rgba(32,180,232,.2);border-radius:8px;padding:.55rem 1rem;font-size:.78rem;color:#20b4e8;max-width:420px;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;position:relative; }
+  .tb-watch-btn { background:#20b4e8;color:#0a0f14;border:none;border-radius:9px;padding:.65rem 1.75rem;font-family:'DM Sans',sans-serif;font-size:.9rem;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:8px;transition:opacity .15s,transform .1s;position:relative;text-decoration:none; }
+  .tb-watch-btn:hover{opacity:.88;} .tb-watch-btn:active{transform:scale(.97);}
+  .tb-note { font-size:.72rem;color:var(--muted2);position:relative;text-align:center; }
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+    <span class="logo-name">Cine<span>Play</span></span>
+  </div>
+  <span class="badge-hq">HD · Stream &amp; Save</span>
+</header>
+
+<div class="url-bar">
+  <svg class="url-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+  </svg>
+  <input class="url-input" id="url-input" type="url"
+    placeholder="Paste a YouTube, Vimeo, Terabox, or direct video link and press Play…"
+    autocomplete="off" spellcheck="false">
+  <button class="play-btn" onclick="loadVideo()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+    Play
+  </button>
+</div>
+
+<div class="platforms">
+  <span class="chip yt">YouTube</span>
+  <span class="chip vimeo">Vimeo</span>
+  <span class="chip direct">MP4 / WebM</span>
+  <span class="chip dailymotion">Dailymotion</span>
+  <span class="chip terabox">Terabox</span>
+  <span class="chip">OGG · MOV · Any direct link</span>
+</div>
+
+<div class="player-wrap">
+  <div class="empty-state" id="empty-state">
+    <div class="empty-icon"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+    <div class="empty-title">Your cinema awaits</div>
+    <div class="empty-sub">Paste any video URL above — YouTube, Vimeo, Terabox, or a direct .mp4 link — and hit Play.</div>
+  </div>
+
+  <div id="player-container">
+    <div id="loading"><div class="spinner"></div></div>
+  </div>
+
+  <div class="player-meta" id="player-meta">
+    <div class="quality-dot"></div>
+    <span class="platform-badge" id="platform-badge">—</span>
+    <span class="current-url" id="current-url">—</span>
+  </div>
+
+  <!-- Action bar -->
+  <div class="action-bar" id="action-bar">
+    <button class="action-btn dl" id="btn-dl" onclick="downloadVideo()" disabled>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      Download Video
+    </button>
+    <button class="action-btn aud" id="btn-aud" onclick="extractAudio()" disabled>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 18V5l12-2v13"/>
+        <circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+      </svg>
+      Extract Audio
+    </button>
+    <button class="action-btn song" id="btn-song" onclick="extractSong()" disabled>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
+        <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
+      </svg>
+      Extract Song
+    </button>
+    <span class="action-note" id="action-note"></span>
+  </div>
+
+  <!-- Song download result -->
+  <div class="song-result" id="song-result">
+    <div class="song-result-icon">
+      <svg width="18" height="18" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm12-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>
+    </div>
+    <div class="song-result-info">
+      <div class="song-result-label">Song ready</div>
+      <div class="song-result-name" id="song-result-name">audio.mp3</div>
+    </div>
+    <a class="song-dl-btn" id="song-dl-link" href="#" download>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>Download</span>
+    </a>
+  </div>
+
+  <!-- Progress bar -->
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="progress-label">
+      <span id="progress-text">Extracting audio…</span>
+      <span id="progress-pct">0%</span>
+    </div>
+    <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+  </div>
+</div>
+
+<div class="error-banner" id="error-banner">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+  </svg>
+  <span id="error-msg">Could not load the video.</span>
+</div>
+
+<div class="section-label" id="recent-label" style="display:none;">Recent</div>
+<div class="recent-list" id="recent-list"></div>
+
+<div class="shortcuts">
+  <div class="shortcut"><span class="key">Space</span><span class="shortcut-desc">Play / Pause</span></div>
+  <div class="shortcut"><span class="key">F</span><span class="shortcut-desc">Fullscreen</span></div>
+  <div class="shortcut"><span class="key">M</span><span class="shortcut-desc">Mute</span></div>
+  <div class="shortcut"><span class="key">←→</span><span class="shortcut-desc">Skip 10 seconds</span></div>
+  <div class="shortcut"><span class="key">↑↓</span><span class="shortcut-desc">Volume</span></div>
+  <div class="shortcut"><span class="key">Enter</span><span class="shortcut-desc">Load URL</span></div>
+</div>
+
+<script>
+/* ── State ── */
+const recentHistory = [];
+let currentPlatform = null;
+let currentUrl      = null;
+let isExtracting    = false;
+
+/* ── Toast ── */
+let toastTimer;
+function showToast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3800);
+}
+
+/* ── Error banner ── */
+function showError(msg) {
+  document.getElementById('error-msg').textContent = msg;
+  const b = document.getElementById('error-banner');
+  b.classList.add('show');
+  setTimeout(() => b.classList.remove('show'), 6000);
+}
+function clearError() { document.getElementById('error-banner').classList.remove('show'); }
+
+/* ── Platform detection ── */
+function detectPlatform(url) {
+  if (/youtube\.com\/watch|youtu\.be\/|youtube\.com\/shorts/.test(url)) return 'youtube';
+  if (/vimeo\.com\//.test(url)) return 'vimeo';
+  if (/dailymotion\.com\/video|dai\.ly\//.test(url)) return 'dailymotion';
+  if (/terabox\.com|teraboxapp\.com|1024tera\.com|nephobox\.com|freeterabox\.com|mirrobox\.com|4funbox\.co|momerybox\.com|tibibox\.com|joypea\.net|gibibox\.co|qboxs\.net|sendcm\.com|terabox\.app/.test(url)) return 'terabox';
+  return 'direct';
+}
+function getYouTubeId(url) {
+  const pats = [/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/, /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/];
+  for (const p of pats) { const m = url.match(p); if (m) return m[1]; }
+  return null;
+}
+function getVimeoId(url) { const m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/); return m ? m[1] : null; }
+function getDailymotionId(url) { const m = url.match(/dailymotion\.com\/video\/([a-zA-Z0-9]+)|dai\.ly\/([a-zA-Z0-9]+)/); return m ? (m[1]||m[2]) : null; }
+
+/* ── Badge + action bar ── */
+function setPlatformBadge(platform) {
+  const b = document.getElementById('platform-badge');
+  const L = {youtube:'YouTube',vimeo:'Vimeo',dailymotion:'Dailymotion',direct:'Direct Video',terabox:'Terabox'};
+  const C = {youtube:'yt',vimeo:'vimeo',dailymotion:'dailymotion',direct:'direct',terabox:'terabox'};
+  b.textContent = L[platform] || 'Video';
+  b.className = 'platform-badge ' + (C[platform] || 'direct');
+}
+
+function updateActionBar(platform) {
+  document.getElementById('action-bar').classList.add('visible');
+  const isDirect = platform === 'direct';
+  const isEmbedded = ['youtube','vimeo','dailymotion'].includes(platform);
+  document.getElementById('btn-dl').disabled   = !isDirect;
+  document.getElementById('btn-aud').disabled  = !isDirect;
+  document.getElementById('btn-song').disabled = !(isDirect || isEmbedded);
+  document.getElementById('song-result').classList.remove('visible');
+  const names = {youtube:'YouTube',vimeo:'Vimeo',dailymotion:'Dailymotion',terabox:'Terabox'};
+  document.getElementById('action-note').textContent = isDirect
+    ? 'Download video, extract audio or rip the song'
+    : isEmbedded
+      ? (names[platform]||'Embedded') + ' — Extract Song available · Direct download/audio unavailable'
+      : (names[platform]||'Embedded') + ' videos are protected — download & audio not available';
+}
+
+/* ── Load video ── */
+function loadVideo(urlOverride) {
+  const input = document.getElementById('url-input');
+  const url   = (urlOverride || input.value).trim();
+  if (!url) { showError('Please enter a video URL.'); return; }
+
+  clearError();
+  const platform = detectPlatform(url);
+  currentPlatform = platform;
+  currentUrl      = url;
+
+  const container = document.getElementById('player-container');
+  const empty     = document.getElementById('empty-state');
+
+  document.getElementById('progress-wrap').classList.remove('visible');
+  setProgress(0,'');
+  document.getElementById('song-result').classList.remove('visible');
+  container.innerHTML = '<div id="loading" class="show"><div class="spinner"></div></div>';
+  container.style.display = 'block';
+  empty.style.display = 'none';
+  document.getElementById('player-meta').classList.add('visible');
+  setPlatformBadge(platform);
+  document.getElementById('current-url').textContent = url;
+  updateActionBar(platform);
+
+  if (platform === 'terabox') {
+    const shortUrl = url.length > 60 ? url.slice(0,57)+'…' : url;
+    container.innerHTML = `
+      <div class="terabox-panel">
+        <div class="tb-icon"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6z"/><path d="M12 11v6M9 14l3-3 3 3" fill="none" stroke="#0a1520" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="tb-title">Terabox Video</div>
+        <div class="tb-url">${shortUrl}</div>
+        <div class="tb-sub">Terabox blocks external embedding. Tap below to watch in Terabox's own HD player — opens instantly in a new tab.</div>
+        <a class="tb-watch-btn" href="${url}" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          Watch on Terabox
+        </a>
+        <div class="tb-note">Opens in a new tab · No download required</div>
+      </div>`;
+    if (!urlOverride) input.value = '';
+    addToHistory(url, platform);
+    return;
+  }
+
+  let html = '';
+  if (platform === 'youtube') {
+    const vid = getYouTubeId(url);
+    if (!vid) { showError('Could not extract YouTube video ID.'); return; }
+    html = `<iframe src="https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0&modestbranding=1&fs=1&iv_load_policy=3" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:none;background:#000;"></iframe>`;
+  } else if (platform === 'vimeo') {
+    const vid = getVimeoId(url);
+    if (!vid) { showError('Could not extract Vimeo video ID.'); return; }
+    html = `<iframe src="https://player.vimeo.com/video/${vid}?autoplay=1&byline=0&portrait=0&title=0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:none;background:#000;"></iframe>`;
+  } else if (platform === 'dailymotion') {
+    const vid = getDailymotionId(url);
+    if (!vid) { showError('Could not extract Dailymotion video ID.'); return; }
+    html = `<iframe src="https://www.dailymotion.com/embed/video/${vid}?autoplay=1&ui-highlight=e8a020&ui-logo=false" allow="autoplay; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:none;background:#000;"></iframe>`;
+  } else {
+    html = `<video controls autoplay id="direct-vid" style="position:absolute;inset:0;width:100%;height:100%;background:#000;" controlsList="nodownload" oncontextmenu="return false;"><source src="${url}">Your browser does not support this video.</video>`;
+  }
+
+  container.innerHTML = html;
+  if (!urlOverride) input.value = '';
+  addToHistory(url, platform);
+}
+
+/* ── Download video ── */
+async function downloadVideo() {
+  if (!currentUrl || currentPlatform !== 'direct') return;
+  const btn = document.getElementById('btn-dl');
+  btn.disabled = true;
+  btn.textContent = 'Downloading…';
+  showToast('Starting download…');
+  try {
+    const resp = await fetch(currentUrl, { mode:'cors' });
+    if (!resp.ok) throw new Error('fetch failed');
+    const blob = await resp.blob();
+    const raw  = currentUrl.split('?')[0];
+    const ext  = raw.split('.').pop().toLowerCase();
+    const name = (raw.split('/').pop().replace(/\.[^.]+$/,'') || 'video') + '.' + (['mp4','webm','ogg','mov','mkv'].includes(ext) ? ext : 'mp4');
+    triggerDownload(URL.createObjectURL(blob), name);
+    showToast('✓ Download started!', 'ok');
+  } catch(e) {
+    showToast('CORS blocked — opening in new tab. Use browser Save As.','err');
+    window.open(currentUrl, '_blank');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Download Video`;
+  }
+}
+
+function triggerDownload(blobUrl, filename) {
+  const a = document.createElement('a');
+  a.href = blobUrl; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+}
+
+/* ── Extract Song ── */
+/* YouTube  → Piped API (multi-instance fallback)              */
+/* Vimeo / Dailymotion → cobalt.tools REST API                 */
+/* Direct  → Web Audio API → WAV blob download                 */
+/* Last resort → open cobalt.tools in new tab                  */
+
+const PIPED_INSTANCES = [
+  'https://pipedapi.kavin.rocks',
+  'https://api.piped.projectsegfau.lt',
+  'https://piped-api.garudalinux.org',
+  'https://piped.adminforge.de/api'
+];
+
+async function tryPipedAPI(videoId) {
+  for (const base of PIPED_INSTANCES) {
+    try {
+      const r = await fetch(`${base}/streams/${videoId}`, { signal: AbortSignal.timeout(6000) });
+      if (!r.ok) continue;
+      const d = await r.json();
+      const streams = (d.audioStreams || []).sort((a,b) => (b.bitrate||0) - (a.bitrate||0));
+      if (!streams.length) continue;
+      const best = streams[0];
+      const ext  = (best.mimeType||'').includes('webm') ? 'webm' : (best.mimeType||'').includes('mp4') ? 'm4a' : 'webm';
+      const title = (d.title || 'song').replace(/[/\\:*?"<>|]/g,'').trim();
+      return { url: best.url, filename: `${title}.${ext}`, title };
+    } catch(_) { /* try next */ }
+  }
+  return null;
+}
+
+async function tryCobalt(videoUrl) {
+  const endpoints = ['https://api.cobalt.tools/', 'https://cobalt-api.ggtyler.dev/'];
+  for (const ep of endpoints) {
+    try {
+      const r = await fetch(ep, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: videoUrl, downloadMode: 'audio', audioFormat: 'mp3', filenameStyle: 'pretty' }),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!r.ok) continue;
+      const d = await r.json();
+      if ((d.status === 'tunnel' || d.status === 'redirect' || d.status === 'stream') && d.url)
+        return { url: d.url, filename: d.filename || 'song.mp3' };
+      if (d.status === 'picker' && d.picker?.length)
+        return { url: d.picker[0].url, filename: d.picker[0].filename || 'song.mp3' };
+    } catch(_) { /* try next */ }
+  }
+  return null;
+}
+
+async function extractSong() {
+  if (!currentUrl || isExtracting) return;
+  const platform = currentPlatform;
+  if (!['direct','youtube','vimeo','dailymotion'].includes(platform)) return;
+
+  isExtracting = true;
+  const btnSong = document.getElementById('btn-song');
+  const btnDl   = document.getElementById('btn-dl');
+  const btnAud  = document.getElementById('btn-aud');
+  [btnSong, btnDl, btnAud].forEach(b => b.disabled = true);
+  btnSong.textContent = 'Working…';
+  document.getElementById('song-result').classList.remove('visible');
+
+  const prog = document.getElementById('progress-wrap');
+  prog.classList.add('visible');
+
+  try {
+    /* ── Direct video → Web Audio WAV ── */
+    if (platform === 'direct') {
+      setProgress(10, 'Fetching video bytes…');
+      const resp = await fetch(currentUrl, { mode:'cors' });
+      if (!resp.ok) throw new Error('CORS or network error fetching video.');
+      setProgress(40, 'Decoding audio track…');
+      const arrayBuf = await resp.arrayBuffer();
+      setProgress(65, 'Encoding WAV…');
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const audioBuf = await audioCtx.decodeAudioData(arrayBuf.slice(0));
+      const wavBuf   = encodeWAV(audioBuf);
+      const blob     = new Blob([wavBuf], { type:'audio/wav' });
+      const base     = currentUrl.split('?')[0].split('/').pop().replace(/\.[^.]+$/,'') || 'song';
+      setProgress(100, 'Done!');
+      showSongResult(base + '.wav', URL.createObjectURL(blob), base + '.wav', null);
+      showToast('✓ Song extracted — click Download', 'ok');
+
+    /* ── YouTube → Piped API first, cobalt fallback ── */
+    } else if (platform === 'youtube') {
+      const vid = getYouTubeId(currentUrl);
+      if (!vid) throw new Error('Could not read YouTube video ID.');
+
+      setProgress(15, 'Trying Piped audio API…');
+      let result = await tryPipedAPI(vid);
+
+      if (!result) {
+        setProgress(50, 'Piped unavailable — trying cobalt…');
+        result = await tryCobalt(currentUrl);
+      }
+
+      if (result) {
+        setProgress(100, 'Audio stream ready!');
+        showSongResult(result.filename, result.url, result.filename, null);
+        showToast('✓ Song ready — click Download', 'ok');
+      } else {
+        setProgress(100, 'Opening cobalt.tools as fallback…');
+        showSongResult('Open in cobalt.tools', 'https://cobalt.tools', null, currentUrl);
+        showToast('Auto-extract failed — use the manual link below', 'err');
+      }
+
+    /* ── Vimeo / Dailymotion → cobalt first, fallback ── */
+    } else {
+      setProgress(20, 'Contacting cobalt.tools…');
+      const result = await tryCobalt(currentUrl);
+      if (result) {
+        setProgress(100, 'Audio stream ready!');
+        showSongResult(result.filename, result.url, result.filename, null);
+        showToast('✓ Song ready — click Download', 'ok');
+      } else {
+        setProgress(100, 'Opening cobalt.tools as fallback…');
+        showSongResult('Open in cobalt.tools', 'https://cobalt.tools', null, currentUrl);
+        showToast('Auto-extract failed — use the manual link below', 'err');
+      }
+    }
+
+    setTimeout(() => { prog.classList.remove('visible'); setProgress(0,''); }, 2200);
+
+  } catch(err) {
+    prog.classList.remove('visible');
+    setProgress(0,'');
+    showSongResult('Open in cobalt.tools (manual)', 'https://cobalt.tools', null, currentUrl);
+    showToast('✗ ' + (err.message || 'Extraction failed — try the manual link.'), 'err');
+  } finally {
+    isExtracting = false;
+    btnSong.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg> Extract Song`;
+    const isDirect   = currentPlatform === 'direct';
+    const isEmbedded = ['youtube','vimeo','dailymotion'].includes(currentPlatform);
+    btnDl.disabled   = !isDirect;
+    btnAud.disabled  = !isDirect;
+    btnSong.disabled = !(isDirect || isEmbedded);
+  }
+}
+
+/* fallbackUrl: if set, button opens cobalt.tools in a new tab (manual mode) */
+function showSongResult(name, url, dlName, fallbackUrl) {
+  document.getElementById('song-result-name').textContent = name;
+  const link = document.getElementById('song-dl-link');
+  if (fallbackUrl) {
+    /* Manual fallback — open cobalt.tools with the video URL pre-filled */
+    link.href   = 'https://cobalt.tools';
+    link.removeAttribute('download');
+    link.target = '_blank';
+    link.rel    = 'noopener';
+    link.querySelector('span').textContent = 'Open cobalt.tools';
+    /* Copy video URL to clipboard so user can paste */
+    navigator.clipboard?.writeText(fallbackUrl).catch(()=>{});
+  } else {
+    link.href     = url;
+    link.download = dlName || 'song';
+    link.target   = '';
+    link.rel      = '';
+    link.querySelector('span').textContent = 'Download';
+  }
+  document.getElementById('song-result').classList.add('visible');
+}
+
+/* ── Extract audio (Web Audio API → WAV, zero dependencies) ── */
+async function extractAudio() {
+  if (!currentUrl || currentPlatform !== 'direct' || isExtracting) return;
+  isExtracting = true;
+
+  const btnAud = document.getElementById('btn-aud');
+  const btnDl  = document.getElementById('btn-dl');
+  btnAud.disabled = btnDl.disabled = true;
+  btnAud.textContent = 'Extracting…';
+
+  const prog = document.getElementById('progress-wrap');
+  prog.classList.add('visible');
+  setProgress(5, 'Fetching video from server…');
+
+  try {
+    const resp = await fetch(currentUrl, { mode:'cors' });
+    if (!resp.ok) throw new Error('Could not fetch video (CORS or network error).');
+    setProgress(30, 'Decoding audio track…');
+
+    const arrayBuf = await resp.arrayBuffer();
+    setProgress(55, 'Processing audio channels…');
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const audioBuf = await audioCtx.decodeAudioData(arrayBuf.slice(0));
+    setProgress(75, 'Encoding to WAV…');
+
+    const wavBuf = encodeWAV(audioBuf);
+    setProgress(92, 'Preparing download…');
+
+    const blob     = new Blob([wavBuf], { type:'audio/wav' });
+    const raw      = currentUrl.split('?')[0];
+    const baseName = raw.split('/').pop().replace(/\.[^.]+$/,'') || 'audio';
+    triggerDownload(URL.createObjectURL(blob), baseName + '.wav');
+
+    setProgress(100, 'Done!');
+    showToast('✓ Audio saved as ' + baseName + '.wav', 'ok');
+    setTimeout(() => { prog.classList.remove('visible'); setProgress(0,''); }, 2200);
+
+  } catch(err) {
+    prog.classList.remove('visible');
+    showToast('✗ ' + (err.message || 'Audio extraction failed — server may block cross-origin requests.'), 'err');
+  } finally {
+    isExtracting = false;
+    btnAud.disabled = btnDl.disabled = false;
+    btnAud.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> Extract Audio`;
+  }
+}
+
+function setProgress(pct, label) {
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = pct + '%';
+  if (label) document.getElementById('progress-text').textContent = label;
+}
+
+/* Pure-JS WAV encoder — no libraries needed */
+function encodeWAV(buf) {
+  const ch  = Math.min(buf.numberOfChannels, 2);
+  const sr  = buf.sampleRate;
+  const len = buf.length;
+  const bps = 16;
+  const ba  = ch * (bps / 8);
+  const ds  = len * ba;
+  const ab  = new ArrayBuffer(44 + ds);
+  const v   = new DataView(ab);
+  const ws  = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0,'RIFF'); v.setUint32(4,36+ds,true); ws(8,'WAVE'); ws(12,'fmt ');
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,ch,true);
+  v.setUint32(24,sr,true); v.setUint32(28,sr*ba,true); v.setUint16(32,ba,true);
+  v.setUint16(34,bps,true); ws(36,'data'); v.setUint32(40,ds,true);
+  const chs = [];
+  for (let c = 0; c < ch; c++) chs.push(buf.getChannelData(c));
+  let off = 44;
+  for (let i = 0; i < len; i++) {
+    for (let c = 0; c < ch; c++) {
+      const s = Math.max(-1, Math.min(1, chs[c][i]));
+      v.setInt16(off, s < 0 ? s * 32768 : s * 32767, true);
+      off += 2;
+    }
+  }
+  return ab;
+}
+
+/* ── History ── */
+function addToHistory(url, platform) {
+  if (recentHistory.find(h => h.url === url)) return;
+  recentHistory.unshift({ url, platform });
+  if (recentHistory.length > 6) recentHistory.pop();
+  renderHistory();
+}
+function renderHistory() {
+  const lbl  = document.getElementById('recent-label');
+  const list = document.getElementById('recent-list');
+  if (!recentHistory.length) { lbl.style.display='none'; return; }
+  lbl.style.display='block';
+  const colors={youtube:'#e05070',vimeo:'#1ab7ea',direct:'#4caf7a',dailymotion:'#5b9cf6',terabox:'#20b4e8'};
+  const labels={youtube:'YouTube',vimeo:'Vimeo',direct:'Direct',dailymotion:'Dailymotion',terabox:'Terabox'};
+  list.innerHTML = recentHistory.map(h=>`
+    <div class="recent-item" onclick="replayVideo('${h.url.replace(/'/g,"\\'")}')">
+      <div class="recent-dot" style="background:${colors[h.platform]||'#7a7870'}"></div>
+      <span class="recent-url">${h.url}</span>
+      <span class="recent-platform">${labels[h.platform]||'Video'}</span>
+      <span class="recent-play">▶ Play</span>
+    </div>`).join('');
+}
+function replayVideo(url) { loadVideo(url); window.scrollTo({top:0,behavior:'smooth'}); }
+
+/* ── Keyboard shortcuts ── */
+document.getElementById('url-input').addEventListener('keydown', e => { if (e.key==='Enter') loadVideo(); });
+document.addEventListener('keydown', e => {
+  const vid = document.querySelector('#player-container video');
+  if (!vid || e.target===document.getElementById('url-input')) return;
+  if (e.code==='Space')      { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
+  if (e.code==='KeyM')       vid.muted = !vid.muted;
+  if (e.code==='KeyF')       vid.requestFullscreen?.();
+  if (e.code==='ArrowRight') vid.currentTime += 10;
+  if (e.code==='ArrowLeft')  vid.currentTime -= 10;
+  if (e.code==='ArrowUp')    { e.preventDefault(); vid.volume = Math.min(1, vid.volume+0.1); }
+  if (e.code==='ArrowDown')  { e.preventDefault(); vid.volume = Math.max(0, vid.volume-0.1); }
+});
+</script>
+</body>
+</html>
